@@ -307,7 +307,7 @@ waypoint-start: { across: 0.224, down: 0.341, zoom: 2, theme: grid, shape: 1.9 }
   - Headings become numbered waypoints
   - Bullets become the points around them
   - Indented bullets nest as deep as you like
-  - End a line with \`#slide\` to show it and the lines under it as one view, as here: → steps through them without the camera moving
+  - End a line with \`#slide\` to show it and the lines under it as one view, as here: → moves past them in one step
 
 ## Change the look
 > A look has three parts: a theme, a palette and a mode. Any theme can wear any palette, dark or light.
@@ -823,7 +823,7 @@ function setDims(now) {
   const G = groupOf(focus), F = G || focus, anc = new Set(chain(F));
   nodes.forEach(n => {
     let m, at = now;
-    if (G && n.i >= G.i && n.i < G.i + G.size) { n.dimT = n === focus ? 1 : n === G ? 0.85 : 0.62; n.dimAt = now; return; }
+    if (G && n.i >= G.i && n.i < G.i + G.size) { n.dimT = n === focus || focus === G ? 1 : n === G ? 0.85 : 0.62; n.dimAt = now; return; }
     if (F === root || n === F) m = 1;
     else if (n.parent === F) { m = 0.94; at = now + 260 + F.kids.indexOf(n) * 70; }
     else if (anc.has(n)) m = 0.3;
@@ -837,7 +837,7 @@ function travel(n, instant, peek) {  // peek: look without leaving a trail (used
   if (!n) return;
   const G = groupOf(n), still = !!G && !instant && !roamT && !closeup && focus && groupOf(focus) === G;   // a step inside one #slide group: the camera stays put
   closeup = null; document.body.classList.remove('closeup'); wholeNow = false;
-  focus = n; if (!peek) n.visited = true; roamT = 0;
+  focus = n; if (!peek) { n.visited = true; if (n.group && n.kids.length) for (let i = n.i; i < n.i + n.size; i++) nodes[i].visited = true; } roamT = 0;
   if (!peek && !instant && armed && clock0 == null) clock0 = Date.now();
   const now = performance.now(), dur = still ? 0 : flyTo(viewOf(n), instant);
   setDims(instant ? now - 1e4 : now + dur * 0.35);
@@ -846,7 +846,8 @@ function travel(n, instant, peek) {  // peek: look without leaving a trail (used
   hud(); if (!peek) save();
   if (editing && !caretDriven) placeCaret(n);   // travelling moves the editor's caret to that stop's line
 }
-const next = () => travel(nodes[focus.i + 1] || root), prev = () => travel(nodes[focus.i - 1]), up = () => travel(closeup ? focus : focus.parent || root);
+const next = () => { const G = groupOf(focus); travel(nodes[G ? G.i + G.size : focus.i + 1] || root); };   // a #slide group is one stop: → goes past its lines
+const prev = () => { const p = nodes[focus.i - 1]; travel(p && groupOf(p) || p); }, up = () => travel(closeup ? focus : focus.parent || root);
 
 /* ───────── drawing ───────── */
 function resize() {
@@ -1842,7 +1843,8 @@ function renderNotes() {
   g('pv-count').textContent = $('#count').textContent;
   g('pv-path').textContent = chain(focus).slice(0, -1).map(n => short(stopName(n), 40)).join('  /  ');
   g('pv-now').textContent = stopName(focus);
-  const lines = (focus.notes || []).map(l => tidy(l).text).filter(Boolean);
+  const from = focus.group && focus.kids.length ? nodes.slice(focus.i, focus.i + focus.size) : [focus];   // at a #slide group: the notes of all its lines
+  const lines = from.flatMap(n => (n.notes || []).map(l => tidy(l).text)).filter(Boolean);
   g('pv-notes').replaceChildren(...(lines.length ? lines.map(l => el('p', l)) : [el('p', 'No notes for this stop.', 'none')]));
   g('pv-pics').replaceChildren(...focus.pics.filter(p => pic(p.src).ok).map(p => { const i = d.createElement('img'); i.alt = p.alt; i.src = pic(p.src).img.src; return i; }));
   g('pv-kids').replaceChildren(...focus.kids.map(c => el('li', c.text)));
