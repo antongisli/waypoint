@@ -37,7 +37,8 @@ To chart your own outline, do any of these:
 - Headings become numbered waypoints.
 - Bullets and numbered items become points. Indentation nests them.
 - A line starting with `>` or `Note:` is a speaker note for the stop above it.
-- A Markdown image line pins a picture to the stop above it. You can also drop or paste a picture onto any stop.
+- A Markdown image line pins a picture to the stop above it.
+- To add a picture without a file, copy it (a screenshot or a copied image) and paste it with `⌘V` or `Ctrl+V`: on the chart it is pinned to the stop you are on, and with the editor open it goes in under the caret's line. You can also drop a picture onto any stop. Pasted pictures are stored inside the outline's page, and "Save as a file" keeps them.
 - Front matter at the top of a file can set the look (see below). Other front matter is left alone.
 
 ## Themes, palettes and modes

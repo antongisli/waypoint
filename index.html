@@ -188,7 +188,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
       <dt>P</dt><dd>Next palette</dd>
       <dt>D</dt><dd>Dark or light</dd>
       <dt>L</dt><dd>On the grid: lean in flight, off and on</dd>
-      <dt>Paste</dt><dd>Chart an outline, or pin a picture here</dd>
+      <dt>Paste</dt><dd>Chart an outline, or pin a picture to this stop</dd>
       <dt>Drop</dt><dd>An outline file, or a picture onto a stop</dd>
     </dl>
   </div>
@@ -233,13 +233,13 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 <aside id="sheet" aria-labelledby="sheet-h" hidden>
   <div class="ed-top"><h2 id="sheet-h">Outline</h2><span id="edstate" class="cap" aria-live="polite"></span><button class="cap" data-act="close" title="Close the editor (Esc)">Done</button></div>
-  <p>Headings become waypoints and bullets the points around them; indent a bullet to nest it. A line starting with &gt; is a speaker note, and a line like ![](chart.png) is a picture. The chart follows as you type and as you move the caret.</p>
+  <p>Headings become waypoints and bullets the points around them; indent a bullet to nest it. A line starting with &gt; is a speaker note, and a line like ![](chart.png) is a picture. The chart follows as you type and as you move the caret. Paste a picture to add it under the caret's line.</p>
   <textarea id="src" spellcheck="false" aria-label="Outline in Markdown"></textarea>
   <div class="err" id="err" role="alert"></div>
   <div class="row cap">
     <button class="go" data-act="save" id="edsave" hidden>Save</button>
     <button class="quiet" data-act="open">Open a file</button>
-    <button class="quiet" data-act="pic">Add a picture</button>
+    <button class="quiet" data-act="pic" title="Choose a picture file. You can also paste one, or drop it here">Add a picture</button>
     <button class="quiet" data-act="sample" id="sample">Load the guide</button>
     <button class="quiet" data-act="export">Save as a file</button>
     <input type="file" id="file" accept=".md,.markdown,.txt,text/*" hidden>
@@ -299,8 +299,10 @@ waypoint-start: { across: 0.224, down: 0.341, zoom: 2, theme: grid, shape: 1.9 }
   - Drags from Obsidian's file list work once you open the vault folder
 - Press E to write or edit in place
   - The editor opens beside the chart, and the chart follows as you type
-- Drop a picture on any stop to pin it there
+- Paste a picture to pin it to the stop you are on
   ![A small chart with a route across it](img:chart)
+  - A screenshot or a copied image both work
+  - Or drop a picture onto any stop
 - What it reads
   - Headings become numbered waypoints
   - Bullets become the points around them
@@ -2062,7 +2064,10 @@ async function typePics(files) {    // in the editor: each picture gets its own 
 }
 addEventListener('paste', async e => {
   const cd = e.clipboardData, shots = [...(cd?.files || [])].filter(isPic), t = cd?.getData('text/plain') || '';
-  if (editing) { if (shots.length && e.target === ta && !t.trim()) { e.preventDefault(); typePics(shots); } return; }
+  if (editing) {                    // with the editor open, a pasted picture goes in under the caret's line, wherever the focus is
+    if (shots.length && !t.trim() && (e.target === ta || !sheet.contains(e.target))) { e.preventDefault(); typePics(shots); }
+    return;
+  }
   if (finding || e.target instanceof HTMLInputElement) return;
   if (t.trim().split('\n').length >= 2) { e.preventDefault(); adopt(t, null, 'Charted the outline from your clipboard.'); return; }
   if (shots.length) { e.preventDefault(); const at = focus; pinTo(at, await gather(shots)); return; }
