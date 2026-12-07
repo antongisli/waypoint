@@ -846,7 +846,10 @@ function travel(n, instant, peek) {  // peek: look without leaving a trail (used
   hud(); if (!peek) save();
   if (editing && !caretDriven) placeCaret(n);   // travelling moves the editor's caret to that stop's line
 }
-const next = () => { const G = groupOf(focus); travel(nodes[G ? G.i + G.size : focus.i + 1] || root); };   // a #slide group is one stop: → goes past its lines
+const next = () => {                // a #slide group is one stop: → goes past its lines. On the last stop → stays put rather than flying back to the start
+  const G = groupOf(focus), n = nodes[G ? G.i + G.size : focus.i + 1];
+  if (n) travel(n); else toast('That was the last stop. 0 goes back to the start, and R starts the presentation again.');
+};
 const prev = () => { const p = nodes[focus.i - 1]; travel(p && groupOf(p) || p); }, up = () => travel(closeup ? focus : focus.parent || root);
 
 /* ───────── drawing ───────── */

@@ -107,7 +107,7 @@ When an outline's front matter changes, it takes over again. Until then, a chang
 
 | Key | Action |
 | --- | --- |
-| `→` or `Space` | Next stop |
+| `→` or `Space` | Next stop; on the last stop it stays put |
 | `←` | Previous stop |
 | `↑` or `Esc` | Up one level |
 | `0` or `Home` | Start view; press again for the whole chart |
