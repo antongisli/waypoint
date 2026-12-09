@@ -132,7 +132,7 @@ Scroll flies in and out toward the cursor, drag pans, and a click on any line fl
 
 - In Chrome and Edge, a dropped file is followed: save it in your editor and the chart redraws. Edits made in Waypoint's editor are written back to the same file when you press `⌘S` or Done, not while you type. "Save in outline" writes to it as well.
 - If the file changes on disk while you are editing it in Waypoint, saving stops and says so, and offers to save over it.
-- Moving the caret in the editor flies the chart to that line's stop, and moving on the chart moves the caret.
+- Moving the caret in the editor flies the chart to that line's stop, and moving on the chart moves the caret. A band behind the text marks the lines of the stop you are on, or a `#slide` group's whole block.
 - Files dragged from Obsidian's file list work once you have opened the vault folder in Waypoint.
 - "Save as a file" writes a single HTML file with your outline, pictures and look inside. That file opens offline in any browser.
 - Your outline and your place in it are remembered in the browser between visits.

@@ -121,7 +121,9 @@ body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!impor
 #edstate{flex:1;min-width:0;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ed-top button{padding:5px 0;border-bottom:1px solid transparent}.ed-top button:hover{border-bottom-color:var(--ink)}
 #sheet p{margin:0;font-size:12.5px;color:var(--ink-2);max-width:68ch}
-#sheet textarea{flex:1;min-height:0;font:13px/1.6 var(--mono);color:var(--ink);background:var(--well);border:1px solid var(--rule);padding:14px 16px;resize:none;caret-color:var(--accent);user-select:text;-webkit-user-select:text;scrollbar-color:var(--ink-3) transparent}
+#edwrap{flex:1;min-height:0;display:flex;position:relative;background:var(--well);overflow:hidden}
+#edmark{position:absolute;left:1px;right:1px;top:0;pointer-events:none;background:color-mix(in srgb,var(--accent) 20%,transparent);border-left:3px solid var(--accent)}
+#sheet textarea{flex:1;min-height:0;font:13px/1.6 var(--mono);color:var(--ink);background:transparent;position:relative;z-index:1;border:1px solid var(--rule);padding:14px 16px;resize:none;caret-color:var(--accent);user-select:text;-webkit-user-select:text;scrollbar-color:var(--ink-3) transparent}
 #sheet textarea:focus-visible{outline:0;border-color:var(--ink-3)}
 #sheet .err{color:var(--accent)}#sheet .err:empty{display:none}
 .row .go:disabled{opacity:.4;cursor:default}.row .go:disabled:hover{background:var(--ink)}
@@ -240,7 +242,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
   <div id="edgrip" role="separator" aria-orientation="vertical" aria-label="Editor width" tabindex="0" title="Drag to resize the editor. Double-click for the usual width"></div>
   <div class="ed-top"><h2 id="sheet-h">Outline</h2><span id="edstate" class="cap" aria-live="polite"></span><button class="cap" data-act="close" title="Close the editor (Esc)">Done</button></div>
   <p>Headings become waypoints and bullets the points around them; indent a bullet to nest it. A line starting with &gt; is a speaker note, and a line like ![](chart.png) is a picture. The chart follows as you type and as you move the caret. Paste a picture to add it under the caret's line.</p>
-  <textarea id="src" spellcheck="false" aria-label="Outline in Markdown"></textarea>
+  <div id="edwrap"><div id="edmark" aria-hidden="true" hidden></div><textarea id="src" spellcheck="false" aria-label="Outline in Markdown"></textarea></div>
   <div class="err" id="err" role="alert"></div>
   <div class="row cap">
     <button class="go" data-act="save" id="edsave" hidden>Save</button>
@@ -852,6 +854,7 @@ function travel(n, instant, peek) {  // peek: look without leaving a trail (used
   if (n !== root) $('#hint').classList.add('gone');
   hud(); if (!peek) save();
   if (editing && !caretDriven) placeCaret(n);   // travelling moves the editor's caret to that stop's line
+  if (editing) markLine();
 }
 const next = () => {                // a #slide group is one stop: → goes past its lines. On the last stop → stays put rather than flying back to the start
   const G = groupOf(focus), n = nodes[G ? G.i + G.size : focus.i + 1];
@@ -1472,6 +1475,16 @@ function placeCaret(n) {            // the caret to the end of a stop's line, sc
   if (row == null) ta.scrollTop = 0;
   else if (y < ta.scrollTop + 16 || y > ta.scrollTop + ta.clientHeight - 48) ta.scrollTop = Math.max(0, y - ta.clientHeight * 0.42);
 }
+const edmark = $('#edmark');
+function markLine() {              // a band behind the lines of the stop you are on, wrapped rows included; a #slide group's whole block
+  if (!editing || !focus || focus === root || focus.line == null) { edmark.hidden = true; return; }
+  const last = focus.group && focus.kids.length ? nodes[focus.i + focus.size - 1] : focus, v = ta.value;
+  const rowAt = row => { let p = 0; for (let i = 0; i < row; i++) { const nl = v.indexOf('\n', p); if (nl < 0) return v.length; p = nl + 1; } return p; };
+  const a = rowAt(focus.line), b0 = rowAt(last.line ?? focus.line), nl = v.indexOf('\n', b0), b = nl < 0 ? v.length : nl;
+  const lh = parseFloat(getComputedStyle(ta).lineHeight), top = lineY(a), bottom = lineY(b) + lh;
+  edmark.hidden = false; edmark.style.height = Math.max(lh, bottom - top) + 'px'; edmark.style.transform = `translateY(${top - ta.scrollTop + ta.clientTop}px)`;
+}
+ta.addEventListener('scroll', () => { if (!edmark.hidden) markLine(); });
 function caretStop() {              // the stop whose line the caret is on, or the last one above it
   const row = ta.value.slice(0, ta.selectionStart).split('\n').length - 1;
   return nodes.filter(n => n.line != null && n.line <= row).sort((a, b) => b.line - a.line || b.i - a.i)[0] || root;
@@ -1507,7 +1520,7 @@ function openSheet() {              // the editor slides in beside the chart, it
     requestAnimationFrame(() => requestAnimationFrame(() => sheet.classList.add('open')));
     if (!roamT) flyTo(home());
   }
-  ta.focus({ preventScroll: true }); placeCaret(focus); showEd();
+  ta.focus({ preventScroll: true }); placeCaret(focus); showEd(); markLine();
 }
 function closeSheet() {             // Done: a followed file is written; otherwise the edits stay on the chart, with Undo
   if (!editing) return;
@@ -1531,6 +1544,7 @@ function setEdW(px, keep) {
   document.body.style.setProperty('--edw', w + 'px'); grip.setAttribute('aria-valuenow', String(w));
   if (keep) try { localStorage.setItem(EDW, String(w)); } catch {}
   if (editing && !roamT) { flight = null; Object.assign(tgt, home()); }   // the chart keeps the stop framed beside the editor
+  markLine();
 }
 function resetEdW() { document.body.style.removeProperty('--edw'); try { localStorage.removeItem(EDW); } catch {} if (editing && !roamT) { flight = null; Object.assign(tgt, home()); } }
 try { const w = +localStorage.getItem(EDW); if (w) setEdW(w); } catch {}
