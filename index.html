@@ -111,6 +111,11 @@ body.closeup #mini,body.looking #mini,body.looking #steps{opacity:0;pointer-even
 :root{--edw:clamp(360px,38vw,620px)}
 #sheet{position:fixed;left:0;top:0;bottom:0;width:var(--edw);display:flex;flex-direction:column;gap:12px;padding:20px 24px 18px;background:var(--deep);border-right:1px solid var(--rule);font-family:var(--text);transform:translateX(-101%);transition:transform .38s cubic-bezier(.16,1,.3,1)}
 #sheet.open{transform:none}
+#edgrip{position:absolute;top:0;bottom:0;right:-6px;width:12px;cursor:col-resize;touch-action:none;z-index:1}
+#edgrip::after{content:"";position:absolute;top:0;bottom:0;left:5px;width:2px;background:transparent;transition:background .15s}
+#edgrip:hover::after,#edgrip.drag::after,#edgrip:focus-visible::after{background:var(--accent)}
+#edgrip:focus-visible{outline:0}
+body.resizing,body.resizing *{cursor:col-resize!important;user-select:none!important;-webkit-user-select:none!important}
 .ed-top{display:flex;align-items:baseline;gap:16px}
 #sheet h2{font:500 22px/1.1 var(--display);margin:0;letter-spacing:-.01em}
 #edstate{flex:1;min-width:0;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -139,7 +144,7 @@ body.editing #hint{opacity:0;pointer-events:none}
   #mini{width:132px;height:84px;right:14px;bottom:60px}#tools{right:14px;gap:16px}#tools [data-act=full]{display:none}#look{left:14px;right:14px;width:auto}#crumb{left:14px;right:14px;top:50px}
   #progress{left:14px;bottom:18px}#segs{width:46vw}#hint{display:none}#link{bottom:60px}
   #steps{right:14px;bottom:64px}#link{bottom:70px;left:14px;transform:none}
-  body.finding #crumb{opacity:0;pointer-events:none}#sheet{width:100vw;border-right:0;padding:16px 14px 14px}
+  body.finding #crumb{opacity:0;pointer-events:none}#sheet{width:100vw;border-right:0;padding:16px 14px 14px}#edgrip{display:none}
 }
 @media (max-width:720px) and (pointer:coarse){#mini{bottom:126px}}
 @media (prefers-reduced-motion:reduce){.hud>*,.seg i,#sheet{transition:none}}
@@ -232,6 +237,7 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 <div id="live" class="sr" aria-live="polite"></div>
 
 <aside id="sheet" aria-labelledby="sheet-h" hidden>
+  <div id="edgrip" role="separator" aria-orientation="vertical" aria-label="Editor width" tabindex="0" title="Drag to resize the editor. Double-click for the usual width"></div>
   <div class="ed-top"><h2 id="sheet-h">Outline</h2><span id="edstate" class="cap" aria-live="polite"></span><button class="cap" data-act="close" title="Close the editor (Esc)">Done</button></div>
   <p>Headings become waypoints and bullets the points around them; indent a bullet to nest it. A line starting with &gt; is a speaker note, and a line like ![](chart.png) is a picture. The chart follows as you type and as you move the caret. Paste a picture to add it under the caret's line.</p>
   <textarea id="src" spellcheck="false" aria-label="Outline in Markdown"></textarea>
@@ -1518,6 +1524,23 @@ function closeSheet() {             // Done: a followed file is written; otherwi
 ta.addEventListener('input', () => { clearTimeout(liveT); liveT = setTimeout(liveChart, 260); });
 const caretSoon = () => { if (editing && document.activeElement === ta) { clearTimeout(caretT); caretT = setTimeout(caretGo, 140); } };
 document.addEventListener('selectionchange', caretSoon); ta.addEventListener('pointerup', caretSoon); ta.addEventListener('keyup', caretSoon);
+/* the editor's width: drag its right edge, double-click it for the usual width, or use ← → on it. The width is kept for next time */
+const grip = $('#edgrip'), EDW = 'waypoint.editor';
+function setEdW(px, keep) {
+  const w = Math.round(clamp(px, 320, Math.max(320, innerWidth - 360)));
+  document.body.style.setProperty('--edw', w + 'px'); grip.setAttribute('aria-valuenow', String(w));
+  if (keep) try { localStorage.setItem(EDW, String(w)); } catch {}
+  if (editing && !roamT) { flight = null; Object.assign(tgt, home()); }   // the chart keeps the stop framed beside the editor
+}
+function resetEdW() { document.body.style.removeProperty('--edw'); try { localStorage.removeItem(EDW); } catch {} if (editing && !roamT) { flight = null; Object.assign(tgt, home()); } }
+try { const w = +localStorage.getItem(EDW); if (w) setEdW(w); } catch {}
+grip.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); grip.setPointerCapture(e.pointerId); grip.classList.add('drag'); document.body.classList.add('resizing'); });
+grip.addEventListener('pointermove', e => { if (grip.classList.contains('drag')) setEdW(e.clientX); });
+const endGrip = () => { if (!grip.classList.contains('drag')) return; grip.classList.remove('drag'); document.body.classList.remove('resizing'); setEdW(sheet.offsetWidth, true); };
+grip.addEventListener('pointerup', endGrip); grip.addEventListener('pointercancel', endGrip);
+grip.addEventListener('dblclick', resetEdW);
+grip.addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); setEdW(sheet.offsetWidth + (e.key === 'ArrowRight' ? 40 : -40), true); });
+addEventListener('resize', () => { const v = parseFloat(document.body.style.getPropertyValue('--edw')); if (v) setEdW(v); });   // a smaller window never leaves the chart without room
 async function saveTo(fo, text, force) {   // an edit made here goes back into the file being followed; → true once written
   const fail = why => { if (follow === fo) unfollow(); toast(why); };
   fo.busy = true;

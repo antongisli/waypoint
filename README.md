@@ -16,7 +16,7 @@ To chart your own outline, do any of these:
 
 - Paste an outline anywhere on the chart.
 - Drop a Markdown or text file on it.
-- Press `E` and write or edit in place. The editor opens beside the chart, and the chart redraws as you type.
+- Press `E` and write or edit in place. The editor opens beside the chart, and the chart redraws as you type. Drag the editor's right edge to make it wider or narrower; double-click the edge for the usual width.
 
 ## Outline format
 
