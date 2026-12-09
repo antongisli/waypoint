@@ -519,7 +519,7 @@ function parse(src, title) {
     if ((m = t.match(/^>\s?(.*)$/)) || (m = t.match(/^notes?:\s+(.+)$/i))) cls.push({ t: 'n', text: m[1].replace(/^\[![^\]]*\][-+]?\s*/, '') });   // speaker note
     else if ((m = t.match(/^(#{1,6})\s+(.+?)\s*#*$/))) cls.push({ t: 'h', level: m[1].length, text: m[2] });
     else if ((m = t.match(/^(?:\*\*|__)(.+?)(?:\*\*|__):?$/)) && !/\*\*|__/.test(m[1])) cls.push({ t: 'b', text: m[1] });
-    else if ((m = l.match(/^(\s*)(?:[-*+•]|\d+[.)])\s+(.*\S)\s*$/))) cls.push({ t: 'li', indent: m[1].length, text: m[2] });
+    else if ((m = l.match(/^(\s*)([-*+•]|\d+[.)])\s+(.*\S)\s*$/))) cls.push({ t: 'li', indent: m[1].length, text: m[3], num: /\d/.test(m[2]) ? m[2] : null });
     else cls.push({ t: 'p', indent: l.length - l.trimStart().length, text: t });
     cls.at(-1).line = li + off;
   }
@@ -538,7 +538,7 @@ function parse(src, title) {
     if (c.t === 'p' && lis.length && last && c.indent > lis.at(-1).indent) { last.raw += ' ' + c.text; inline(last); last.line = c.line; return; }
     const indent = c.t === 'p' ? 0 : c.indent;
     while (lis.length && lis.at(-1).indent >= indent) lis.pop();
-    last = mk(c.text, 'point', lis.at(-1)?.node || heads.at(-1)?.node || top); last.line = c.line; lis.push({ indent, node: last });
+    last = mk(c.text, 'point', lis.at(-1)?.node || heads.at(-1)?.node || top); last.line = c.line; last.num = c.num || null; lis.push({ indent, node: last });
   });
   if (!top.kids.length) throw new Error('Nothing to chart yet. Add a heading or a bullet.');
   const root = top.kids.length === 1 && top.kids[0].kids.length ? top.kids[0] : top;
@@ -702,6 +702,7 @@ function build(src, title) {
   syncFront(src, tree.text); applyLook(true);   // the outline's own settings come first: they decide how it is measured
   const all = [];
   (function walk(n, d, sec) { n.d = d; n.i = all.length; n.sec = sec; all.push(n); n.kids.forEach((c, j) => walk(c, d + 1, d === 0 ? j : sec)); n.size = all.length - n.i; })(tree, 0, -1);
+  all.forEach(n => { let k = 0; for (const c of n.kids) { if (c.num) { k = k ? k + 1 : parseInt(c.num, 10); c.numText = k + c.num.slice(-1); } else k = 0; c.numText ||= null; } });   // numbered lines count as Markdown counts them
   all.forEach(n => { n.dim = 1; n.dimT = 1; n.dimAt = 0; n.visited = false; n.pics = [...(n.ipics || []), ...(n.apics || [])]; });
   root = tree; nodes = all; source = src; docTitle = title || null; hover = null; builtAt = performance.now();
   arrange();
@@ -1110,6 +1111,11 @@ function drawArc(n, Z, rel) {
     ctx.beginPath(); ctx.arc(cx, cy, Rs, A.a0, Math.asin((n.kids[lastSeen].oy - A.yc) / A.R)); ctx.stroke();
   }
 }
+function numMark(n, sx, sy, fpx, ma, right) {   // a numbered line shows its number where the square or dot would be, right-aligned so the numbers line up
+  ctx.font = `700 ${0.9 * fpx}px ${TEXT}`; ctx.textAlign = 'right';
+  ctx.fillStyle = n === focus ? acc(1) : n === hover || n.hit ? hi(1) : ink(n.visited ? 0.35 + 0.6 * ma : 0.25 + 0.5 * ma);
+  ctx.fillText(n.numText, sx + right * fpx, sy); ctx.textAlign = 'left';
+}
 function chartMark(n, sx, sy, fpx, a, rel, now) {   // far away a speck; close up a numbered ring, a rose at the origin, a dot for a point
   const here = n === focus, r = markR(n) * fpx;
   if (n.hit && !here) { ctx.strokeStyle = hi(0.9); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(sx, sy, Math.max(r, 1.6) + 4, 0, 7); ctx.stroke(); }
@@ -1129,7 +1135,8 @@ function chartMark(n, sx, sy, fpx, a, rel, now) {   // far away a speck; close u
     ctx.strokeStyle = ink(ma); ctx.lineWidth = Math.max(1, 0.05 * fpx); ctx.beginPath();
     for (let i = 0; i < 8; i++) { const t = i * Math.PI / 4, q = i % 2 ? r * 0.5 : r; ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(t) * q, sy + Math.sin(t) * q); }
     ctx.stroke();
-  } else {
+  } else if (n.numText) numMark(n, sx, sy, fpx, ma, 0.3);
+  else {
     ctx.beginPath(); ctx.arc(sx, sy, r, 0, 7);
     if (here) { ctx.fillStyle = acc(1); ctx.fill(); }
     else if (n.visited) { ctx.fillStyle = ink(ma); ctx.fill(); }
@@ -1170,7 +1177,7 @@ const GS = d => [2.2, 0.9, 0.42, 0.27][d] || Math.max(0.16, 0.27 * 0.84 ** (d - 
 function putCol(n, x, y) {          // n's square is centred on (x, y) and its children run down the next column; returns the bottom edge
   n.wx = x; n.wy = y; n.ws = GS(n.d);
   let bot = y + n.box.y1 * n.ws;
-  const d = n.d + 1, sk = GS(d), step = d <= 2 ? 1 : 0.5, off = d <= 2 ? 0.5 : 0.25;   // points sit on whole cells, their own points on half cells
+  const d = n.d + 1, sk = GS(d), step = d <= 2 ? 0.5 : 0.25, off = 0;   // points sit on half cells and their own points on quarter cells, so wrapped lines leave little spare room
   for (const c of n.kids) bot = putCol(c, x + (d <= 3 ? 1 : 0.5), Math.ceil((bot + (d <= 2 ? 0.3 : 0.12) - c.box.y0 * sk - off) / step - 1e-6) * step + off);
   return bot;
 }
@@ -1257,6 +1264,7 @@ function drawSquare(n, sx, sy, fpx, a, rel) {   // every stop is a square: hollo
   if (n.hit && !here) { const o = Math.max(h, 1.6) + 4; ctx.strokeStyle = hi(0.95); ctx.lineWidth = 1; ctx.strokeRect(sx - o, sy - o, 2 * o, 2 * o); }
   if (fpx < 7) { const w = Math.max(1.5, 2 * h); ctx.fillStyle = here ? acc(1) : ink((n.visited ? 0.95 : 0.55) * (0.45 + 0.55 * rel)); ctx.fillRect(sx - w / 2, sy - w / 2, w, w); return; }
   const ma = Math.max(a, 0.1);
+  if (n.numText) { numMark(n, sx, sy, fpx, ma, 0.6); return; }
   if (here) { ctx.fillStyle = acc(1); ctx.fillRect(sx - h, sy - h, 2 * h, 2 * h); ctx.strokeStyle = ink(1); ctx.lineWidth = 1.5; ctx.strokeRect(sx - h, sy - h, 2 * h, 2 * h); }
   else if (n.visited) { ctx.fillStyle = ink(0.35 + 0.6 * ma); ctx.fillRect(sx - h, sy - h, 2 * h, 2 * h); }
   else { ctx.strokeStyle = n === hover ? hi(1) : ink(0.25 + 0.5 * ma); ctx.lineWidth = n === hover ? 1.6 : 1.1; ctx.strokeRect(sx - h, sy - h, 2 * h, 2 * h); }
@@ -1350,7 +1358,7 @@ function hud() {
   const crumb = $('#crumb'); crumb.replaceChildren();
   chain(focus).forEach((n, i, all) => {
     if (i) { const s = document.createElement('i'); s.textContent = '/'; crumb.append(s); }
-    const b = document.createElement('button'); b.textContent = (n.d === 1 ? n.sec + 1 + '  ' : '') + short(n.text, 38); b.title = n.text;
+    const b = document.createElement('button'); b.textContent = (n.d === 1 ? n.sec + 1 + '  ' : n.numText ? n.numText + ' ' : '') + short(n.text, 38); b.title = n.text;
     if (i === all.length - 1) b.setAttribute('aria-current', 'location');
     b.onclick = () => { travel(n); b.blur(); }; crumb.append(b);
   });
@@ -1839,7 +1847,7 @@ function skinNotes() {              // the notes take the colours and lettering 
   st.textContent = PV_CSS + `.pv{--i:${hexOf(C.ink)};--i2:${ink(C.soft[0])};--r:${ink(C.soft[2])};--a:${hexOf(C.key)};--d:${TH.ui || DISPLAY};background:${hexOf(C.deep)};font-family:${TEXT};color-scheme:${DARK ? 'dark' : 'light'}}` + (TH.notesCss || '');
   if (d !== document) d.documentElement.style.background = d.body.style.background = hexOf(C.deep);
 }
-const stopName = n => (n.d === 1 ? n.sec + 1 + '  ' : '') + n.text;
+const stopName = n => (n.d === 1 ? n.sec + 1 + '  ' : n.numText ? n.numText + ' ' : '') + n.text;
 function renderNotes() {
   const d = notesDoc(); if (!d || !focus || !d.getElementById('pv-now')) return;
   const g = id => d.getElementById(id), el = (tag, text, cls) => { const e = d.createElement(tag); e.textContent = text; if (cls) e.className = cls; return e; };
@@ -1850,7 +1858,7 @@ function renderNotes() {
   const lines = from.flatMap(n => (n.notes || []).map(l => tidy(l).text)).filter(Boolean);
   g('pv-notes').replaceChildren(...(lines.length ? lines.map(l => el('p', l)) : [el('p', 'No notes for this stop.', 'none')]));
   g('pv-pics').replaceChildren(...focus.pics.filter(p => pic(p.src).ok).map(p => { const i = d.createElement('img'); i.alt = p.alt; i.src = pic(p.src).img.src; return i; }));
-  g('pv-kids').replaceChildren(...focus.kids.map(c => el('li', c.text)));
+  g('pv-kids').replaceChildren(...focus.kids.map(c => el('li', (c.numText ? c.numText + ' ' : '') + c.text)));
   const nx = nodes[focus.i + 1]; g('pv-next').textContent = nx ? stopName(nx) : 'the end of the outline';
   if (d !== document) d.title = 'Notes · ' + root.text;
   tickNotes();

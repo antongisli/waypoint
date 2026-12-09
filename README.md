@@ -35,7 +35,7 @@ To chart your own outline, do any of these:
 ```
 
 - Headings become numbered waypoints.
-- Bullets and numbered items become points. Indentation nests them.
+- Bullets and numbered items become points. Indentation nests them. Numbered items show their numbers in place of the mark, counted as Markdown counts them: a list runs on from its first number, so `1.` written three times shows 1, 2, 3.
 - End a bullet or heading with `#slide` to present it with everything under it as one view, like a slide. Arriving at it frames the whole group with every line lit, and the next `→` goes past the group in one step; `←` from the stop after it comes back to the group. The notes window shows the speaker notes of all the group's lines together. Clicking a line inside the group highlights it without moving the camera. Obsidian shows `#slide` as an ordinary tag; Waypoint does not show it.
 - A line starting with `>` or `Note:` is a speaker note for the stop above it.
 - A Markdown image line pins a picture to the stop above it.
